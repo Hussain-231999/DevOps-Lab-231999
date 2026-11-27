@@ -8,10 +8,15 @@ venv/
 env/
 ENV/
 
-# Local demonstration notes
-CI_CD_DEMO_GUIDE.md
+# Training data (large, kept locally)
+ml/data/
+*.csv
 
 # Angular generated files
 frontend/node_modules/
 frontend/.angular/
-# Angular generated files
+frontend/dist/
+
+# Local tooling and notes
+.claude/
+CI_CD_DEMO_GUIDE.md

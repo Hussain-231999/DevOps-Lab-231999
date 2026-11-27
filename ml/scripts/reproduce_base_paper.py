@@ -122,6 +122,31 @@ def build_preprocessor(data, feature_columns):
     )
 
 
+# Proposed contribution: pre-departure features engineered from schedule data only.
+# These match the features used by train_model.py and the deployed Flask API.
+ENGINEERED_FEATURE_COLUMNS = [
+    "SCHEDULED_DEPARTURE_HOUR",
+    "IS_PEAK_HOURS",
+    "IS_RED_EYE",
+    "SCHEDULED_SPEED",
+    "ROUTE",
+]
+PREDEPARTURE_ENGINEERED_FEATURE_COLUMNS = (
+    PREDEPARTURE_FEATURE_COLUMNS + ENGINEERED_FEATURE_COLUMNS
+)
+
+
+def add_engineered_features(data):
+    data = data.copy()
+    hour = data["SCHEDULED_DEPARTURE"] // 100
+    data["SCHEDULED_DEPARTURE_HOUR"] = hour
+    data["IS_PEAK_HOURS"] = hour.isin([6, 7, 8, 16, 17, 18, 19, 20]).astype(int)
+    data["IS_RED_EYE"] = hour.isin([23, 0, 1, 2, 3, 4]).astype(int)
+    data["SCHEDULED_SPEED"] = data["DISTANCE"] / data["SCHEDULED_TIME"].clip(lower=1)
+    data["ROUTE"] = data["ORIGIN_AIRPORT"] + "_" + data["DESTINATION_AIRPORT"]
+    return data
+
+
 def evaluate_models(data, feature_columns):
     x = data[feature_columns]
     y = data[TARGET_COLUMN]
@@ -174,20 +199,26 @@ def main():
     if not 0 < args.sample_frac <= 1:
         raise ValueError("--sample-frac must be greater than 0 and at most 1")
 
-    data = load_sample(args.sample_frac)
+    # Every experiment uses the same rows and the same 80/20 split
+    # (random_state=42), so only the feature set changes between rows.
+    data = add_engineered_features(load_sample(args.sample_frac))
     results = {
         "base_paper_operational": evaluate_models(data, BASE_PAPER_FEATURE_COLUMNS),
         "strict_pre_departure": evaluate_models(
             data, PREDEPARTURE_FEATURE_COLUMNS
         ),
+        "strict_pre_departure_engineered": evaluate_models(
+            data, PREDEPARTURE_ENGINEERED_FEATURE_COLUMNS
+        ),
     }
 
     artifact = {
         "base_paper": "Flight Delay Prediction Using Machine Learning Algorithm XGBoost",
-        "dataset": str(DATA_PATH),
+        "dataset": DATA_PATH.relative_to(ROOT_DIR).as_posix(),
         "sample_fraction_per_chunk": args.sample_frac,
         "base_paper_feature_columns": BASE_PAPER_FEATURE_COLUMNS,
         "strict_pre_departure_feature_columns": PREDEPARTURE_FEATURE_COLUMNS,
+        "engineered_feature_columns": ENGINEERED_FEATURE_COLUMNS,
         "target": TARGET_COLUMN,
         "split": {"test_size": 0.20, "random_state": 42},
         "metrics": results,

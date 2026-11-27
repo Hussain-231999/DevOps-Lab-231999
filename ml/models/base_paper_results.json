@@ -1,6 +1,6 @@
 {
   "base_paper": "Flight Delay Prediction Using Machine Learning Algorithm XGBoost",
-  "dataset": "L:\\AU\\SEM-7\\DevOps\\LAB\\Lab Repo\\ml\\data\\flights.csv",
+  "dataset": "data/flights.csv",
   "sample_fraction_per_chunk": 0.2,
   "base_paper_feature_columns": [
     "YEAR",
@@ -38,6 +38,13 @@
     "DISTANCE",
     "SCHEDULED_ARRIVAL"
   ],
+  "engineered_feature_columns": [
+    "SCHEDULED_DEPARTURE_HOUR",
+    "IS_PEAK_HOURS",
+    "IS_RED_EYE",
+    "SCHEDULED_SPEED",
+    "ROUTE"
+  ],
   "target": "ARRIVAL_DELAY",
   "split": {
     "test_size": 0.2,
@@ -66,6 +73,18 @@
         "MAE": 20.2981,
         "RMSE": 38.1269,
         "R2": 0.0539
+      }
+    },
+    "strict_pre_departure_engineered": {
+      "Linear Regression": {
+        "MAE": 20.9305,
+        "RMSE": 38.7412,
+        "R2": 0.0232
+      },
+      "XGBoost": {
+        "MAE": 20.3246,
+        "RMSE": 38.1767,
+        "R2": 0.0514
       }
     }
   }

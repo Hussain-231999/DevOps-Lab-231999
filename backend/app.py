@@ -25,7 +25,56 @@ def load_artifact():
 
 
 ARTIFACT = load_artifact()
-EXPERIMENT = ARTIFACT["experiments"]["Path B: Strict Pre-Departure"]
+EXPERIMENT = ARTIFACT["experiments"]["Strict Pre-Departure"]
+# XGBoost is the best-performing model (ROC-AUC 0.709 vs 0.641 for the
+# Logistic Regression baseline), so it is the only model the API serves.
+MODEL_NAME = "XGBoost Optimized"
+MODEL_INFO = EXPERIMENT["models"][MODEL_NAME]
+
+# Carrier names for the 14 airlines in the 2015 BTS dataset.
+AIRLINE_NAMES = {
+    "AA": "American Airlines",
+    "AS": "Alaska Airlines",
+    "B6": "JetBlue Airways",
+    "DL": "Delta Air Lines",
+    "EV": "ExpressJet Airlines",
+    "F9": "Frontier Airlines",
+    "HA": "Hawaiian Airlines",
+    "MQ": "Envoy Air (American Eagle)",
+    "NK": "Spirit Airlines",
+    "OO": "SkyWest Airlines",
+    "UA": "United Airlines",
+    "US": "US Airways",
+    "VX": "Virgin America",
+    "WN": "Southwest Airlines",
+}
+
+
+def known_categories(column):
+    encoder = (
+        EXPERIMENT["preprocessor"].named_transformers_["cat"].named_steps["onehot"]
+    )
+    index = EXPERIMENT["categorical_columns"].index(column)
+    return sorted(str(value) for value in encoder.categories_[index])
+
+
+def build_options():
+    # October 2015 rows use numeric airport IDs instead of IATA codes;
+    # only the three-letter codes are meaningful to users.
+    airports = sorted(
+        set(known_categories("ORIGIN_AIRPORT"))
+        | set(known_categories("DESTINATION_AIRPORT"))
+    )
+    return {
+        "airlines": [
+            {"code": code, "name": AIRLINE_NAMES.get(code, code)}
+            for code in known_categories("AIRLINE")
+        ],
+        "airports": [code for code in airports if code.isalpha()],
+    }
+
+
+OPTIONS = build_options()
 
 
 def build_features(payload):
@@ -88,6 +137,11 @@ def health():
     return jsonify({"status": "ok"})
 
 
+@app.get("/options")
+def options():
+    return jsonify(OPTIONS)
+
+
 @app.post("/predict")
 def predict():
     try:
@@ -96,18 +150,17 @@ def predict():
             raise ValueError("Request body must be a JSON object")
 
         input_data = build_features(payload)
-        model_name = next(iter(EXPERIMENT["models"]))
-        model_info = EXPERIMENT["models"][model_name]
         processed_data = EXPERIMENT["preprocessor"].transform(input_data)
         probability = float(
-            model_info["model"].predict_proba(processed_data)[:, 1][0]
+            MODEL_INFO["model"].predict_proba(processed_data)[:, 1][0]
         )
-        delayed = probability >= model_info["threshold"]
+        delayed = probability >= MODEL_INFO["threshold"]
         return jsonify(
             {
                 "prediction": "Delayed" if delayed else "Not delayed",
                 "delay_probability": probability,
-                "model": model_name,
+                "model": "XGBoost",
+                "threshold": float(MODEL_INFO["threshold"]),
             }
         )
     except (TypeError, ValueError, KeyError) as error:

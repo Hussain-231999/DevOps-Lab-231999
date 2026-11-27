@@ -66,15 +66,13 @@ drop_cols = [
 df_clean = df_clean.drop(columns=[col for col in drop_cols if col in df_clean.columns])
 
 # -------------------------------------------------------------------------
-# 3. SPLITTING EXPERIMENTAL PIPELINES (PATH B VS. PATH A)
+# 3. STRICT PRE-DEPARTURE FEATURES
 # -------------------------------------------------------------------------
-X_path_b = df_clean.drop(columns=['IS_DELAYED', 'DEPARTURE_DELAY'])
-y_path_b = df_clean['IS_DELAYED']
+# DEPARTURE_DELAY is only known after the flight leaves, so it is excluded.
+X_strict = df_clean.drop(columns=['IS_DELAYED', 'DEPARTURE_DELAY'])
+y_strict = df_clean['IS_DELAYED']
 
-X_path_a = df_clean.drop(columns=['IS_DELAYED'])
-y_path_a = df_clean['IS_DELAYED']
-
-def run_experiment(X, y, experiment_name="Path B (Pre-Departure)"):
+def run_experiment(X, y, experiment_name="Strict Pre-Departure"):
     print(f"\n=======================================================")
     print(f" RUNNING EXPERIMENT: {experiment_name}")
     print(f"=======================================================")
@@ -197,27 +195,21 @@ def run_experiment(X, y, experiment_name="Path B (Pre-Departure)"):
         'numeric_columns': num_cols,
     }
 
-# Execute core strict model (Path B) followed by target leakage comparison (Path A)
-results_b, artifact_b = run_experiment(
-    X_path_b, y_path_b, "Path B: Strict Pre-Departure"
-)
-results_a, artifact_a = run_experiment(
-    X_path_a, y_path_a, "Path A: Target Leakage Baseline"
+results, experiment_artifact = run_experiment(
+    X_strict, y_strict, "Strict Pre-Departure"
 )
 
-combined_results = pd.concat([results_b, results_a], ignore_index=True)
 print("\n=======================================================")
-print(" FINAL METHODOLOGICAL COMPARISON TABLE")
+print(" FINAL RESULTS TABLE")
 print("=======================================================")
-print(combined_results.to_string(index=False))
+print(results.to_string(index=False))
 
 artifact = {
-    'artifact_version': 2,
+    'artifact_version': 3,
     'experiments': {
-        'Path B: Strict Pre-Departure': artifact_b,
-        'Path A: Target Leakage Baseline': artifact_a,
+        'Strict Pre-Departure': experiment_artifact,
     },
-    'metrics': combined_results.to_dict(orient='records'),
+    'metrics': results.to_dict(orient='records'),
 }
 
 model_path = ROOT_DIR / "models" / "flight_delay_models.pkl"

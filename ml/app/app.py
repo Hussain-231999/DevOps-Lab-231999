@@ -17,9 +17,6 @@ def load_model_artifact():
 
 artifact = load_model_artifact()
 experiments = artifact["experiments"]
-experiments = {
-    "Path B: Strict Pre-Departure": experiments["Path B: Strict Pre-Departure"]
-}
 experiment_names = list(experiments)
 
 

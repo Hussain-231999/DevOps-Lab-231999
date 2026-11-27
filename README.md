@@ -1,32 +1,37 @@
 # Flight Delay Prediction
 
-This repository contains a machine-learning flight-delay prediction application
-with an Angular frontend, Flask inference API, and Tkinter desktop interface.
+Predicts whether a U.S. domestic flight will arrive 15 or more minutes late,
+using only information known **before departure**. The project reproduces a
+published XGBoost flight-delay paper, shows that its high accuracy depends on
+post-departure data (data leakage), and deploys an honest pre-departure model
+as a web application with a GitHub Actions CI/CD pipeline.
+
+Live frontend: <https://hussain-231999.github.io/DevOps-Lab-231999/>
 
 ## Repository structure
 
 ```text
 .
 ├── .github/workflows/
-│   ├── ci.yml
-│   └── cd.yml
-├── backend/
+│   ├── ci.yml              # Build and validate on every push / pull request
+│   └── cd.yml              # Deploy the frontend to GitHub Pages
+├── backend/                # Flask prediction API
 │   ├── app.py
 │   └── requirements.txt
-├── frontend/
+├── frontend/               # Angular web interface
 │   ├── src/
 │   ├── angular.json
 │   └── package.json
-├── ml/
-│   ├── app/                 # Tkinter desktop application
-│   ├── data/                # Local training data
-│   ├── docs/                # Research documents
-│   ├── models/              # Trained model artifact
-│   └── scripts/             # Training and CLI prediction scripts
-└── examples/                # Small standalone Python examples
+├── ml/                     # Training, evaluation, model artifact, Tkinter app
+│   └── README.md           # ML details and results
+├── docs/
+│   ├── NOVELTY.md          # Research gap, contribution, and results
+│   └── papers/             # Base paper and related work (PDF)
+├── examples/               # Early lab exercises
+└── ME.md                   # Student details
 ```
 
-## Run the complete application locally
+## Run the application locally
 
 Start the Flask API from the repository root:
 
@@ -43,31 +48,27 @@ npm install
 npm start
 ```
 
-Open the Angular application at:
+Open <http://localhost:4200/DevOps-Lab-231999/>. Every flight field is a
+dropdown; airports and airlines are loaded from the trained model.
 
-<http://localhost:4200/DevOps-Lab-231999/>
+### API endpoints
 
-The Flask health endpoint is:
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Health check |
+| GET | `/options` | Airlines and airports the model knows (for the dropdowns) |
+| POST | `/predict` | Delay probability and prediction from the XGBoost model |
 
-<http://localhost:5000/health>
+## Machine learning
 
-## Run the ML scripts
-
-The training dataset is local and is intentionally ignored by Git. If
-`ml/data/flights.csv` is available, run:
-
-```powershell
-cd ml
-py -m pip install -r requirements.txt
-py scripts/train_model.py
-py scripts/run_model.py
-```
-
-The trained artifact is written to `ml/models/flight_delay_models.pkl`.
+The training data (`ml/data/flights.csv`, the 2015 BTS dataset) is large and
+kept out of Git. See [ml/README.md](ml/README.md) for training, the base-paper
+reproduction, and all results, and [docs/NOVELTY.md](docs/NOVELTY.md) for the
+research contribution.
 
 ## CI/CD
 
-On every push or pull request targeting `main`, `CI`:
+On every push or pull request targeting `main`, **CI**:
 
 1. Installs Python dependencies.
 2. Compiles the Python sources.
@@ -75,10 +76,7 @@ On every push or pull request targeting `main`, `CI`:
 4. Installs Angular dependencies.
 5. Builds the Angular production bundle.
 
-After successful CI on `main`, `Deploy GitHub Pages` builds and publishes the
-Angular bundle to:
-
-<https://hussain-231999.github.io/DevOps-Lab-231999/>
-
-GitHub Pages hosts the Angular frontend. Flask must run locally or on a separate
-Python-capable server because GitHub Pages cannot run Python processes.
+After CI succeeds on `main`, **Deploy GitHub Pages** builds and publishes the
+Angular bundle. GitHub Pages hosts only the frontend; the Flask API must run
+locally or on a separate Python-capable server, so the live site shows an
+"API offline" notice unless the backend is running.

@@ -1,45 +1,208 @@
 <header class="hero">
-  <div>
-    <p class="eyebrow">CI/CD machine-learning application</p>
-    <h1>Flight Delay Prediction</h1>
-    <p>Angular frontend communicating with a Flask API and trained model.</p>
+  <div class="hero-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+      </span>
+      <span>Flight Delay Predictor</span>
+    </div>
+
+    <span [class]="'status ' + apiState">
+      <span class="dot"></span>
+      @switch (apiState) {
+        @case ('online') { API online }
+        @case ('offline') { API offline }
+        @default { Connecting… }
+      }
+    </span>
+  </div>
+
+  <div class="hero-copy">
+    <h1>Will your flight arrive on time?</h1>
+    <p>
+      A strict pre-departure model trained on U.S. domestic flights. It only uses
+      information you know before take-off, so its predictions are honest.
+    </p>
   </div>
 </header>
 
 <main>
-  <section class="card intro">
-    <h2>Prediction Module</h2>
-    <p>Enter pre-departure details and send them to the Flask inference API.</p>
-  </section>
-
-  <section class="card">
-    <form (ngSubmit)="predict()" #flightForm="ngForm">
-      <div class="grid">
-        <label>Month <input type="number" name="MONTH" [(ngModel)]="form.MONTH" min="1" max="12" required></label>
-        <label>Day <input type="number" name="DAY" [(ngModel)]="form.DAY" min="1" max="31" required></label>
-        <label>Day of week <input type="number" name="DAY_OF_WEEK" [(ngModel)]="form.DAY_OF_WEEK" min="1" max="7" required></label>
-        <label>Airline <input name="AIRLINE" [(ngModel)]="form.AIRLINE" required></label>
-        <label>Origin airport <input name="ORIGIN_AIRPORT" [(ngModel)]="form.ORIGIN_AIRPORT" required></label>
-        <label>Destination airport <input name="DESTINATION_AIRPORT" [(ngModel)]="form.DESTINATION_AIRPORT" required></label>
-        <label>Scheduled time (minutes) <input type="number" name="SCHEDULED_TIME" [(ngModel)]="form.SCHEDULED_TIME" min="1" required></label>
-        <label>Distance (miles) <input type="number" name="DISTANCE" [(ngModel)]="form.DISTANCE" min="1" required></label>
-        <label>Departure hour <input type="number" name="SCHEDULED_DEPARTURE_HOUR" [(ngModel)]="form.SCHEDULED_DEPARTURE_HOUR" min="0" max="23" required></label>
+  @if (apiState === 'offline') {
+    <section class="card notice">
+      <div>
+        <h2>The prediction API is not running</h2>
+        <p>The dropdowns are filled from the trained model. Start the Flask backend, then retry:</p>
+        <code>py backend\app.py</code>
       </div>
-      <button type="submit" [disabled]="flightForm.invalid || loading">
-        {{ loading ? 'Predicting...' : 'Predict delay' }}
-      </button>
-    </form>
-  </section>
-
-  @if (result) {
-    <section class="card result" [class.delayed]="result.prediction === 'Delayed'">
-      <h2>{{ result.prediction }}</h2>
-      <p>Delay probability: <strong>{{ result.delay_probability | percent:'1.1-1' }}</strong></p>
-      <p class="muted">Model: {{ result.model }}</p>
+      <button type="button" class="ghost" (click)="loadOptions()">Retry</button>
     </section>
   }
 
-  @if (error) {
-    <section class="card error">{{ error }}</section>
-  }
+  <form class="layout" (ngSubmit)="predict()" #flightForm="ngForm">
+    <section class="card form-card" [class.disabled]="apiState !== 'online'">
+      <fieldset [disabled]="apiState !== 'online'">
+        <div class="group">
+          <h2><span class="step">1</span> Route</h2>
+          <div class="route">
+            <label>
+              <span>From</span>
+              <select name="ORIGIN_AIRPORT" [(ngModel)]="form.ORIGIN_AIRPORT" (ngModelChange)="clearResult()" required>
+                @for (code of airports; track code) {
+                  <option [value]="code">{{ code }}</option>
+                }
+              </select>
+            </label>
+
+            <button type="button" class="swap" (click)="swapAirports()" aria-label="Swap origin and destination" title="Swap">
+              <svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3m3 13H7l3 3"/></svg>
+            </button>
+
+            <label>
+              <span>To</span>
+              <select name="DESTINATION_AIRPORT" [(ngModel)]="form.DESTINATION_AIRPORT" (ngModelChange)="clearResult()" required>
+                @for (code of airports; track code) {
+                  <option [value]="code">{{ code }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          @if (sameAirport) {
+            <p class="hint warn">Origin and destination are the same airport.</p>
+          }
+
+          <label>
+            <span>Airline</span>
+            <select name="AIRLINE" [(ngModel)]="form.AIRLINE" (ngModelChange)="clearResult()" required>
+              @for (airline of airlines; track airline.code) {
+                <option [value]="airline.code">{{ airline.name }} ({{ airline.code }})</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="group">
+          <h2><span class="step">2</span> Date &amp; time</h2>
+          <div class="row three">
+            <label>
+              <span>Month</span>
+              <select name="MONTH" [(ngModel)]="form.MONTH" (ngModelChange)="onDateChange()" required>
+                @for (month of months; track month.value) {
+                  <option [ngValue]="month.value">{{ month.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Day</span>
+              <select name="DAY" [(ngModel)]="form.DAY" (ngModelChange)="onDateChange()" required>
+                @for (day of days; track day.value) {
+                  <option [ngValue]="day.value">{{ day.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Day of week</span>
+              <select name="DAY_OF_WEEK" [(ngModel)]="form.DAY_OF_WEEK" (ngModelChange)="clearResult()" required>
+                @for (weekday of weekdays; track weekday.value) {
+                  <option [ngValue]="weekday.value">{{ weekday.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <p class="hint">Day of week is set automatically from the {{ dataYear }} calendar the model was trained on.</p>
+
+          <label>
+            <span>Scheduled departure</span>
+            <select name="SCHEDULED_DEPARTURE_HOUR" [(ngModel)]="form.SCHEDULED_DEPARTURE_HOUR" (ngModelChange)="clearResult()" required>
+              @for (hour of hours; track hour.value) {
+                <option [ngValue]="hour.value">{{ hour.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="group">
+          <h2><span class="step">3</span> Flight details</h2>
+          <div class="row">
+            <label>
+              <span>Scheduled duration</span>
+              <select name="SCHEDULED_TIME" [(ngModel)]="form.SCHEDULED_TIME" (ngModelChange)="clearResult()" required>
+                @for (duration of durations; track duration.value) {
+                  <option [ngValue]="duration.value">{{ duration.label }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Distance</span>
+              <select name="DISTANCE" [(ngModel)]="form.DISTANCE" (ngModelChange)="clearResult()" required>
+                @for (distance of distances; track distance.value) {
+                  <option [ngValue]="distance.value">{{ distance.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+    </section>
+
+    <aside class="side">
+      <section class="card summary">
+        <p class="eyebrow">Your flight</p>
+        <div class="trip">
+          <span class="code">{{ form.ORIGIN_AIRPORT || '—' }}</span>
+          <span class="path" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+          </span>
+          <span class="code">{{ form.DESTINATION_AIRPORT || '—' }}</span>
+        </div>
+        <dl>
+          <div><dt>Airline</dt><dd>{{ airlineName }}</dd></div>
+          <div><dt>Date</dt><dd>{{ dateLabel }}</dd></div>
+          <div><dt>Departs</dt><dd>{{ hours[form.SCHEDULED_DEPARTURE_HOUR].label }}</dd></div>
+          <div><dt>Duration</dt><dd>{{ form.SCHEDULED_TIME }} min · {{ form.DISTANCE | number }} mi</dd></div>
+        </dl>
+
+        <button type="submit" class="primary" [disabled]="flightForm.invalid || loading || sameAirport || apiState !== 'online'">
+          @if (loading) {
+            <span class="spinner"></span> Predicting…
+          } @else {
+            Predict delay
+          }
+        </button>
+      </section>
+
+      @if (result) {
+        <section class="card result" [class.delayed]="result.prediction === 'Delayed'">
+          <div class="ring">
+            <svg viewBox="0 0 120 120">
+              <circle class="track" cx="60" cy="60" r="52"/>
+              <circle class="value" cx="60" cy="60" r="52"
+                      [attr.stroke-dasharray]="2 * 3.14159265 * 52"
+                      [attr.stroke-dashoffset]="ringOffset(result.delay_probability)"/>
+            </svg>
+            <div class="ring-label">
+              <strong>{{ result.delay_probability | percent:'1.0-0' }}</strong>
+              <span>delay risk</span>
+            </div>
+          </div>
+          <div class="verdict">
+            <p class="eyebrow">Prediction</p>
+            <h2>{{ result.prediction === 'Delayed' ? 'Likely delayed' : 'Likely on time' }}</h2>
+            <p class="muted">
+              Predicted by {{ result.model }}. A flight counts as delayed when it
+              arrives 15+ minutes late; the model flags it when risk ≥ {{ result.threshold | percent:'1.0-0' }}.
+            </p>
+          </div>
+        </section>
+      }
+
+      @if (error) {
+        <section class="card error">{{ error }}</section>
+      }
+    </aside>
+  </form>
 </main>
+
+<footer>
+  Angular · Flask · XGBoost — deployed with GitHub Actions CI/CD
+</footer>
