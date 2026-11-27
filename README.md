@@ -24,11 +24,11 @@ Live frontend: <https://hussain-231999.github.io/DevOps-Lab-231999/>
 │   └── package.json
 ├── ml/                     # Training, evaluation, model artifact, Tkinter app
 │   └── README.md           # ML details and results
-├── docs/
-│   ├── NOVELTY.md          # Research gap, contribution, and results
-│   └── papers/             # Base paper and related work (PDF)
+├── docs/papers/            # Base paper and related work (PDF)
 ├── examples/               # Early lab exercises
-└── ME.md                   # Student details
+├── ME.md                   # Student details
+├── NOVELTY.md              # Research gap, contribution, and results
+└── README.md
 ```
 
 ## Run the application locally
@@ -59,12 +59,29 @@ dropdown; airports and airlines are loaded from the trained model.
 | GET | `/options` | Airlines and airports the model knows (for the dropdowns) |
 | POST | `/predict` | Delay probability and prediction from the XGBoost model |
 
+## Research summary
+
+Base paper: Surya Teja et al., *Flight Delay Prediction Using Machine Learning
+Algorithm XGBoost*, JARDCS, 2019.
+
+| | Base paper method | This project |
+| --- | ---: | ---: |
+| Uses data from after take-off | Yes | No |
+| XGBoost R² (arrival delay) | 0.947 | 0.054 |
+| XGBoost MAE (arrival delay) | 4.94 min | 20.30 min |
+| Usable before departure | No | Yes |
+
+The paper's high score depends on post-departure inputs such as
+`DEPARTURE_DELAY`. With only pre-departure information, delay is much harder to
+predict, and the deployed XGBoost classifier reaches ROC-AUC 0.709 (F1 0.414).
+The contribution is improved validity, not higher raw accuracy. See
+[NOVELTY.md](NOVELTY.md) for the full argument and results.
+
 ## Machine learning
 
 The training data (`ml/data/flights.csv`, the 2015 BTS dataset) is large and
 kept out of Git. See [ml/README.md](ml/README.md) for training, the base-paper
-reproduction, and all results, and [docs/NOVELTY.md](docs/NOVELTY.md) for the
-research contribution.
+reproduction, and how to rerun every experiment.
 
 ## CI/CD
 

@@ -3,7 +3,7 @@
 Training, evaluation, and local interfaces for the flight-delay model. For the
 full application (Flask API, Angular frontend, CI/CD), see the
 [root README](../README.md). For the research argument, see
-[docs/NOVELTY.md](../docs/NOVELTY.md).
+[NOVELTY.md](../NOVELTY.md).
 
 All commands below run from this `ml/` folder:
 
