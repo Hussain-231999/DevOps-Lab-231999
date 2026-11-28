@@ -51,6 +51,19 @@ npm start
 Open <http://localhost:4200/DevOps-Lab-231999/>. Every flight field is a
 dropdown; airports and airlines are loaded from the trained model.
 
+### Run with Docker
+
+With Docker Desktop running, open a terminal in the repository root and start
+both services:
+
+```powershell
+docker compose up --build
+```
+
+Open <http://localhost:4200/DevOps-Lab-231999/>. The frontend calls the API at
+<http://localhost:5000/>. Stop the services with `Ctrl+C`, or run
+`docker compose down` in another terminal.
+
 ### API endpoints
 
 | Method | Path | Purpose |

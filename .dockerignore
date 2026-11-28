@@ -1,0 +1,9 @@
+.git
+.github
+.claude
+frontend/node_modules
+frontend/.angular
+frontend/dist
+ml/data
+__pycache__
+*.py[cod]
