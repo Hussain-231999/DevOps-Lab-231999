@@ -50,6 +50,9 @@ npm start
 
 Open <http://localhost:4200/DevOps-Lab-231999/>. Every flight field is a
 dropdown; airports and airlines are loaded from the trained model.
+Use **Dataset insights** to explore 2015 delay rates by airline, airport, and
+month. The dashboard reads a compact summary bundled with the frontend, so it
+works on GitHub Pages even when the prediction API is offline.
 
 ### Run with Docker
 
@@ -71,6 +74,13 @@ Open <http://localhost:4200/DevOps-Lab-231999/>. The frontend calls the API at
 | GET | `/health` | Health check |
 | GET | `/options` | Airlines and airports the model knows (for the dropdowns) |
 | POST | `/predict` | Delay probability and prediction from the XGBoost model |
+
+### Dataset insights
+
+The insights dashboard summarizes the local BTS CSV into a small static JSON
+file. To regenerate it after adding or replacing `ml/data/flights.csv`, run
+`py ml\scripts\build_flight_stats.py` from the repository root. See
+[ml/README.md](ml/README.md) for the calculation definitions.
 
 ## Research summary
 

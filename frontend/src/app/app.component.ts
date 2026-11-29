@@ -20,6 +20,62 @@ interface OptionsResponse {
   airports: string[];
 }
 
+interface CompletedFlightStats {
+  completed_flights: number;
+  delayed_flights: number;
+  delay_rate: number;
+  avg_arrival_delay_minutes: number;
+}
+
+interface AirlineStats extends CompletedFlightStats {
+  code: string;
+  name: string;
+  total_flights: number;
+  canceled_flights: number;
+  diverted_flights: number;
+  cancellation_rate: number;
+}
+
+interface AirportStats {
+  code: string;
+  departure_flights: number;
+  departure_delayed_flights: number;
+  departure_delay_rate: number;
+  departure_avg_arrival_delay_minutes: number;
+  arrival_flights: number;
+  arrival_delayed_flights: number;
+  arrival_delay_rate: number;
+  arrival_avg_arrival_delay_minutes: number;
+}
+
+interface MonthlyStats extends CompletedFlightStats {
+  month: number;
+}
+
+interface FlightInsights {
+  data_year: number;
+  source: string;
+  delay_threshold_minutes: number;
+  definitions: {
+    completed_flight: string;
+    delay_rate: string;
+    airport_delay_rate: string;
+  };
+  overview: {
+    total_flights: number;
+    completed_flights: number;
+    delayed_flights: number;
+    canceled_flights: number;
+    diverted_flights: number;
+    delay_rate: number;
+    cancellation_rate: number;
+    avg_arrival_delay_minutes: number;
+  };
+  airlines: AirlineStats[];
+  airports: AirportStats[];
+  monthly: MonthlyStats[];
+}
+
 interface Choice {
   value: number;
   label: string;
@@ -38,6 +94,8 @@ interface FlightForm {
 }
 
 type ApiState = 'loading' | 'online' | 'offline';
+type InsightsState = 'loading' | 'ready' | 'error';
+type AppView = 'predictor' | 'insights';
 
 // The model was trained on 2015 flights, so dates follow the 2015 calendar.
 const DATA_YEAR = 2015;
@@ -73,6 +131,7 @@ export class AppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   readonly apiUrl = 'http://localhost:5000';
   readonly dataYear = DATA_YEAR;
+  readonly monthNames = MONTH_NAMES;
 
   readonly months: Choice[] = MONTH_NAMES.map((label, index) => ({ value: index + 1, label }));
   readonly weekdays: Choice[] = WEEKDAY_NAMES.map((label, index) => ({ value: index + 1, label }));
@@ -93,6 +152,10 @@ export class AppComponent implements OnInit {
   airlines: Airline[] = [];
   airports: string[] = [];
   apiState: ApiState = 'loading';
+  selectedView: AppView = 'predictor';
+  insightsState: InsightsState = 'loading';
+  insights: FlightInsights | null = null;
+  airportSearch = '';
 
   readonly form: FlightForm = {
     MONTH: 6,
@@ -113,6 +176,7 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     this.onDateChange();
     this.loadOptions();
+    this.loadInsights();
   }
 
   get sameAirport(): boolean {
@@ -140,6 +204,42 @@ export class AppComponent implements OnInit {
         this.apiState = 'offline';
       }
     });
+  }
+
+  loadInsights(): void {
+    this.insightsState = 'loading';
+    this.http.get<FlightInsights>('assets/flight-stats.json').subscribe({
+      next: (insights) => {
+        this.insights = insights;
+        this.insightsState = 'ready';
+      },
+      error: () => {
+        this.insightsState = 'error';
+      }
+    });
+  }
+
+  get airlinesByDelayRate(): AirlineStats[] {
+    return [...(this.insights?.airlines ?? [])]
+      .sort((left, right) => right.delay_rate - left.delay_rate);
+  }
+
+  get filteredAirports(): AirportStats[] {
+    const query = this.airportSearch.trim().toUpperCase();
+    return (this.insights?.airports ?? [])
+      .filter((airport) => airport.code.includes(query))
+      .sort((left, right) =>
+        right.departure_flights + right.arrival_flights -
+        (left.departure_flights + left.arrival_flights)
+      );
+  }
+
+  get maxMonthlyDelayRate(): number {
+    return Math.max(0, ...(this.insights?.monthly ?? []).map((month) => month.delay_rate));
+  }
+
+  monthBarWidth(rate: number): number {
+    return this.maxMonthlyDelayRate > 0 ? rate / this.maxMonthlyDelayRate * 100 : 0;
   }
 
   onDateChange(): void {

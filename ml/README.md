@@ -22,11 +22,29 @@ ml/
 │   ├── flight_delay_models.pkl     # Trained pre-departure classifier
 │   └── base_paper_results.json     # Base-paper reproduction results
 ├── scripts/
+│   ├── build_flight_stats.py     # Builds the frontend's compact insights data
 │   ├── train_model.py              # Trains the deployed classifier
 │   ├── reproduce_base_paper.py     # Reproduces the base paper + novelty comparison
 │   └── run_model.py                # Command-line prediction
 └── requirements.txt
 ```
+
+## Dataset insights
+
+The Angular **Dataset insights** view uses the checked-in
+`frontend/src/flight-stats.json` summary, so it is available without the Flask
+API and does not send the 2015 CSV to browsers. Regenerate the summary from the
+local `data/flights.csv` with:
+
+```powershell
+py scripts/build_flight_stats.py
+```
+
+The script reads the CSV in chunks. Delay rates count completed flights
+(not canceled or diverted) arriving at least 15 minutes late; cancellation
+rates use all records. Airport rates describe late arrivals grouped by the
+flight's departure or arrival airport. The dashboard labels these as historical
+associations, not current predictions or causal effects.
 
 ## Base paper
 

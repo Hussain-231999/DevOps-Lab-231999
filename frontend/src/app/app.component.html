@@ -18,29 +18,44 @@
   </div>
 
   <div class="hero-copy">
-    <h1>Will your flight arrive on time?</h1>
-    <p>
-      A strict pre-departure model trained on U.S. domestic flights. It only uses
-      information you know before take-off, so its predictions are honest.
-    </p>
+    @if (selectedView === 'predictor') {
+      <h1>Will your flight arrive on time?</h1>
+      <p>
+        A strict pre-departure model trained on U.S. domestic flights. It only uses
+        information you know before take-off, so its predictions are honest.
+      </p>
+    } @else {
+      <h1>Explore flight delay patterns</h1>
+      <p>Browse historical airline, airport, and monthly statistics from the 2015 U.S. flight dataset.</p>
+    }
   </div>
 </header>
 
 <main>
-  @if (apiState === 'offline') {
-    <section class="card notice">
-      <div>
-        <h2>The prediction API is not running</h2>
-        <p>The dropdowns are filled from the trained model. Start the Flask backend, then retry:</p>
-        <code>py backend\app.py</code>
-      </div>
-      <button type="button" class="ghost" (click)="loadOptions()">Retry</button>
-    </section>
-  }
+  <nav class="view-tabs" aria-label="Application views">
+    <button type="button" [class.active]="selectedView === 'predictor'"
+            [attr.aria-current]="selectedView === 'predictor' ? 'page' : null"
+            (click)="selectedView = 'predictor'">Flight predictor</button>
+    <button type="button" [class.active]="selectedView === 'insights'"
+            [attr.aria-current]="selectedView === 'insights' ? 'page' : null"
+            (click)="selectedView = 'insights'">Dataset insights</button>
+  </nav>
 
-  <form class="layout" (ngSubmit)="predict()" #flightForm="ngForm">
-    <section class="card form-card" [class.disabled]="apiState !== 'online'">
-      <fieldset [disabled]="apiState !== 'online'">
+  @if (selectedView === 'predictor') {
+    @if (apiState === 'offline') {
+      <section class="card notice">
+        <div>
+          <h2>The prediction API is not running</h2>
+          <p>The dropdowns are filled from the trained model. Start the Flask backend, then retry:</p>
+          <code>py backend\app.py</code>
+        </div>
+        <button type="button" class="ghost" (click)="loadOptions()">Retry</button>
+      </section>
+    }
+
+    <form class="layout" (ngSubmit)="predict()" #flightForm="ngForm">
+      <section class="card form-card" [class.disabled]="apiState !== 'online'">
+        <fieldset [disabled]="apiState !== 'online'">
         <div class="group">
           <h2><span class="step">1</span> Route</h2>
           <div class="route">
@@ -142,11 +157,11 @@
             </label>
           </div>
         </div>
-      </fieldset>
-    </section>
+        </fieldset>
+      </section>
 
-    <aside class="side">
-      <section class="card summary">
+      <aside class="side">
+        <section class="card summary">
         <p class="eyebrow">Your flight</p>
         <div class="trip">
           <span class="code">{{ form.ORIGIN_AIRPORT || '—' }}</span>
@@ -169,10 +184,10 @@
             Predict delay
           }
         </button>
-      </section>
+        </section>
 
-      @if (result) {
-        <section class="card result" [class.delayed]="result.prediction === 'Delayed'">
+        @if (result) {
+          <section class="card result" [class.delayed]="result.prediction === 'Delayed'">
           <div class="ring">
             <svg viewBox="0 0 120 120">
               <circle class="track" cx="60" cy="60" r="52"/>
@@ -193,16 +208,175 @@
               arrives 15+ minutes late; the model flags it when risk ≥ {{ result.threshold | percent:'1.0-0' }}.
             </p>
           </div>
-        </section>
-      }
+          </section>
+        }
 
-      @if (error) {
-        <section class="card error">{{ error }}</section>
+        @if (error) {
+          <section class="card error">{{ error }}</section>
+        }
+      </aside>
+    </form>
+  } @else {
+    <section class="insights-view">
+      <div class="insights-heading">
+        <div>
+          <p class="eyebrow">Explore the data</p>
+          <h2>U.S. flight delay insights</h2>
+          <p>Historical patterns from {{ insights?.data_year ?? 2015 }} flights. Compare airlines, airports, and months.</p>
+        </div>
+        <span class="year-badge">BTS · {{ insights?.data_year ?? 2015 }}</span>
+      </div>
+
+      @if (insightsState === 'loading') {
+        <section class="card insights-message">Loading dataset summary…</section>
+      } @else if (insightsState === 'error') {
+        <section class="card error insights-message">
+          Could not load the bundled flight statistics. Reload the page to try again.
+        </section>
+      } @else if (insights) {
+        <div class="metric-grid">
+          <article class="card metric">
+            <span>Flight records</span>
+            <strong>{{ insights.overview.total_flights | number }}</strong>
+            <small>All records in the dataset</small>
+          </article>
+          <article class="card metric">
+            <span>Completed flights</span>
+            <strong>{{ insights.overview.completed_flights | number }}</strong>
+            <small>Excludes canceled and diverted</small>
+          </article>
+          <article class="card metric accent-metric">
+            <span>Arrived 15+ min late</span>
+            <strong>{{ insights.overview.delay_rate | percent:'1.1-1' }}</strong>
+            <small>{{ insights.overview.delayed_flights | number }} completed flights</small>
+          </article>
+          <article class="card metric">
+            <span>Cancellation rate</span>
+            <strong>{{ insights.overview.cancellation_rate | percent:'1.1-1' }}</strong>
+            <small>{{ insights.overview.canceled_flights | number }} canceled records</small>
+          </article>
+          <article class="card metric">
+            <span>Average arrival delay</span>
+            <strong>{{ insights.overview.avg_arrival_delay_minutes | number:'1.1-1' }} min</strong>
+            <small>Includes early arrivals</small>
+          </article>
+        </div>
+
+        <div class="insights-grid">
+          <section class="card insights-card">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Across the year</p>
+                <h3>Delay rate by month</h3>
+              </div>
+              <span class="small-note">15+ min late</span>
+            </div>
+            <div class="month-chart">
+              @for (month of insights.monthly; track month.month) {
+                <div class="month-row">
+                  <span class="month-label">{{ monthNames[month.month - 1].slice(0, 3) }}</span>
+                  <div class="bar-track" [attr.aria-label]="monthNames[month.month - 1] + ' delay rate'">
+                    <span class="bar-fill" [style.width.%]="monthBarWidth(month.delay_rate)"></span>
+                  </div>
+                  <strong>{{ month.delay_rate | percent:'1.0-1' }}</strong>
+                </div>
+              }
+            </div>
+            <p class="chart-caption">Share of completed flights arriving at least 15 minutes late.</p>
+          </section>
+
+          <section class="card insights-card">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Carrier comparison</p>
+                <h3>Delay rate by airline</h3>
+              </div>
+              <span class="small-note">Sorted by rate</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Airline</th>
+                    <th scope="col">Completed</th>
+                    <th scope="col">Delayed</th>
+                    <th scope="col">Avg delay</th>
+                    <th scope="col">Canceled</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (airline of airlinesByDelayRate; track airline.code) {
+                    <tr>
+                      <th scope="row">
+                        <span class="entity-name">{{ airline.name }}</span>
+                        <span class="entity-code">{{ airline.code }}</span>
+                      </th>
+                      <td>{{ airline.completed_flights | number }}</td>
+                      <td>
+                        <strong>{{ airline.delay_rate | percent:'1.1-1' }}</strong>
+                        <span class="cell-subtext">{{ airline.delayed_flights | number }} flights</span>
+                      </td>
+                      <td>{{ airline.avg_arrival_delay_minutes | number:'1.1-1' }} min</td>
+                      <td>{{ airline.cancellation_rate | percent:'1.1-1' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="card insights-card airport-card">
+          <div class="section-heading airport-heading">
+            <div>
+              <p class="eyebrow">Airport comparison</p>
+              <h3>Delay rates for each airport</h3>
+              <p class="muted">Rates follow flights departing from or arriving at that airport.</p>
+            </div>
+            <label class="search-label">
+              <span>Find airport</span>
+              <input type="search" name="airportSearch" [(ngModel)]="airportSearch" placeholder="Search code, e.g. LAX">
+            </label>
+          </div>
+          <div class="table-wrap airport-table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Airport</th>
+                  <th scope="col">Departing flights</th>
+                  <th scope="col">Departing flight delay rate</th>
+                  <th scope="col">Arriving flights</th>
+                  <th scope="col">Arriving flight delay rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (airport of filteredAirports; track airport.code) {
+                  <tr>
+                    <th scope="row">{{ airport.code }}</th>
+                    <td>{{ airport.departure_flights | number }}</td>
+                    <td>{{ airport.departure_delay_rate | percent:'1.1-1' }}</td>
+                    <td>{{ airport.arrival_flights | number }}</td>
+                    <td>{{ airport.arrival_delay_rate | percent:'1.1-1' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty-state">No airports match that code.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <p class="methodology">
+          These are historical 2015 associations, not current forecasts or evidence that an airline or airport causes delays.
+          Delay rates use completed flights only; canceled and diverted flights are excluded from delay-rate denominators.
+          Airport codes without standard three-letter identifiers are omitted from the airport table.
+          Source: {{ insights.source }}.
+        </p>
       }
-    </aside>
-  </form>
+    </section>
+  }
 </main>
 
 <footer>
-  Angular · Flask · XGBoost — deployed with GitHub Actions CI/CD
+  Angular · Flask · XGBoost — flight predictor and dataset insights
 </footer>
